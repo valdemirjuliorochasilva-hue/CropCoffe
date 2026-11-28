@@ -208,6 +208,16 @@
       workspaceId: "fazenda-principal"
     };
 
+    const DEFAULT_MIP_TARGETS_FALLBACK = [
+      { id: 'bicho_mineiro', name: 'Bicho-mineiro', group: 'folhas', warnPct: 10, ndePct: 20, subItems: [{ id: 'larvaAlive', mode: 'pct_live' }] },
+      { id: 'broca_cafe', name: 'Broca-do-café', group: 'frutos', warnPct: 1.5, ndePct: 3, subItems: [{ id: 'alive', mode: 'pct_live' }] },
+      { id: 'ferrugem', name: 'Ferrugem', group: 'folhas', warnPct: 2.5, ndePct: 5, subItems: [{ id: 'lesoes', mode: 'pct_live' }] },
+      { id: 'cercospora_folha', name: 'Cercosporiose', group: 'folhas', warnPct: 5, ndePct: 10, subItems: [{ id: 'manchas', mode: 'pct_live' }] },
+      { id: 'acaro_vermelho', name: 'Ácaro-vermelho', group: 'folhas', warnPct: 5, ndePct: 10, subItems: [{ id: 'ativos', mode: 'pct_live' }] },
+      { id: 'cochonilha_roseta', name: 'Cochonilha', group: 'frutos', warnPct: 5, ndePct: 10, subItems: [{ id: 'rosetas', mode: 'pct_live' }] },
+      { id: 'phoma', name: 'Phoma', group: 'ramos', warnPct: 5, ndePct: 10, subItems: [{ id: 'ponteiros', mode: 'pct_live' }] }
+    ];
+
     let cloudData = null;
     let dbRef = null;
     let connectedRef = null;
@@ -228,9 +238,27 @@
     }
 
     function formatDateBR(isoStr) {
-      if (!isoStr || !isoStr.includes('-')) return isoStr || '-';
-      const [y, m, d] = isoStr.split('-');
+      if (!isoStr || !String(isoStr).includes('-')) return isoStr || '-';
+      const [y, m, d] = String(isoStr).split('-');
       return `${d}/${m}/${y}`;
+    }
+
+    function normalizeArrayFromCloud(rawVal) {
+      if (!rawVal) return [];
+      if (Array.isArray(rawVal)) return rawVal.filter(Boolean);
+      if (typeof rawVal === 'object') return Object.values(rawVal).filter(Boolean);
+      return [];
+    }
+
+    function normalizeCoordsList(rawCoords) {
+      const arr = normalizeArrayFromCloud(rawCoords);
+      return arr
+        .map((c) => {
+          if (Array.isArray(c) && c.length >= 2) return [Number(c[0]), Number(c[1])];
+          if (c && typeof c.lat !== 'undefined' && typeof c.lng !== 'undefined') return [Number(c.lat), Number(c.lng)];
+          return null;
+        })
+        .filter((pair) => pair && !isNaN(pair[0]) && !isNaN(pair[1]));
     }
 
     function setConnectionStatus(mode, label) {
@@ -286,8 +314,9 @@
             return;
           }
           const payload = val.data || val;
-          const updatedStr = val.updatedAt
-            ? new Date(val.updatedAt).toLocaleString('pt-BR')
+          const rawUpdated = val.updatedAt || val.updatedAtIso || payload.updatedAtIso || payload.updatedAt;
+          const updatedStr = rawUpdated
+            ? new Date(rawUpdated).toLocaleString('pt-BR')
             : new Date().toLocaleString('pt-BR');
           document.getElementById('last-cloud-update').textContent = updatedStr;
           document.getElementById('live-event-banner').textContent = `Sincronizado em ${updatedStr}`;
@@ -323,7 +352,7 @@
             connectFirebaseRealtime();
           }
           if (dbRef) {
-            await dbRef.set({ updatedAt: nowIso, data: payload });
+            await dbRef.set({ updatedAt: nowIso, updatedAtIso: nowIso, data: payload });
             document.getElementById('live-event-banner').textContent = `Backup enviado para a nuvem em ${new Date(nowIso).toLocaleTimeString('pt-BR')}`;
           }
         } catch (err) {
@@ -335,16 +364,67 @@
 
     function activateDashboard(data) {
       const src = data || {};
-      cloudData = {
-        appSettings: src.appSettings || { farmName: 'Fazenda', farms: [] },
-        mipTargets: Array.isArray(src.mipTargets) ? src.mipTargets : Object.values(src.mipTargets || {}),
-        plots: Array.isArray(src.plots) ? src.plots : Object.values(src.plots || {}),
-        scoutRecords: Array.isArray(src.scoutRecords) ? src.scoutRecords : Object.values(src.scoutRecords || {}),
-        trapRecords: Array.isArray(src.trapRecords) ? src.trapRecords : Object.values(src.trapRecords || {})
-      };
-      if (!cloudData.appSettings.farms || !cloudData.appSettings.farms.length) {
-        cloudData.appSettings.farms = [{ id: 'f1', name: cloudData.appSettings.farmName || 'Fazenda Principal' }];
+      const rawTargets = normalizeArrayFromCloud(src.mipTargets);
+      const rawPlots = normalizeArrayFromCloud(src.plots).map((p) => ({
+        ...p,
+        farmId: p.farmId || src.farm?.id || 'farm-1',
+        coords: normalizeCoordsList(p.coords)
+      }));
+
+      // Aceita tanto scoutRecords (backup) quanto scouts (app principal RTDB)
+      const rawScouts = normalizeArrayFromCloud(src.scoutRecords || src.scouts).map((r) => ({
+        ...r,
+        farmId: r.farmId || src.farm?.id || 'farm-1',
+        lat: Number(r.lat),
+        lng: Number(r.lng)
+      }));
+
+      // Aceita tanto trapRecords (backup) quanto traps (app principal RTDB)
+      const rawTraps = normalizeArrayFromCloud(src.trapRecords || src.traps).map((tr) => ({
+        ...tr,
+        farmId: tr.farmId || src.farm?.id || 'farm-1',
+        lat: Number(tr.lat),
+        lng: Number(tr.lng)
+      }));
+
+      // Reconstrói lista de fazendas a partir de appSettings, registry.farms, farm ou registros recebidos
+      let farmsList = normalizeArrayFromCloud(src.appSettings?.farms || src.registry?.farms);
+      if (!farmsList.length && src.farm && src.farm.id) {
+        farmsList = [{ id: src.farm.id, name: src.farm.name || 'Fazenda Principal' }];
       }
+      if (!farmsList.length) {
+        const defaultName = src.appSettings?.farmName || src.farm?.name || 'Fazenda Principal';
+        farmsList = [{ id: 'farm-1', name: defaultName }];
+      }
+
+      // Garante que qualquer farmId presente nos talhões ou pontos MIP exista no seletor
+      const knownFarmIds = new Set(farmsList.map((f) => f.id));
+      [...rawPlots, ...rawScouts, ...rawTraps].forEach((item) => {
+        if (item.farmId && !knownFarmIds.has(item.farmId)) {
+          knownFarmIds.add(item.farmId);
+          farmsList.push({
+            id: item.farmId,
+            name: (src.farm && src.farm.id === item.farmId ? src.farm.name : null) || `Fazenda (${item.farmId})`
+          });
+        }
+      });
+
+      const activeFarmId =
+        src.appSettings?.activeFarmId ||
+        src.farm?.id ||
+        (rawScouts[0]?.farmId || rawPlots[0]?.farmId || farmsList[0].id);
+
+      cloudData = {
+        appSettings: {
+          ...(src.appSettings || {}),
+          activeFarmId,
+          farms: farmsList
+        },
+        mipTargets: rawTargets.length ? rawTargets : DEFAULT_MIP_TARGETS_FALLBACK,
+        plots: rawPlots,
+        scoutRecords: rawScouts,
+        trapRecords: rawTraps
+      };
 
       document.getElementById('sync-welcome').classList.add('hidden');
       document.getElementById('sync-dashboard').classList.remove('hidden');
@@ -360,16 +440,32 @@
 
     function populateSyncFilters() {
       const farmSel = document.getElementById('sync-filter-farm');
+      const prevFarm = farmSel.value;
       const farms = cloudData.appSettings.farms;
-      const activeId = cloudData.appSettings.activeFarmId || farms[0].id;
-      farmSel.innerHTML = farms.map((f) => `<option value="${f.id}" ${f.id === activeId ? 'selected' : ''}>${escapeHTML(f.name)}</option>`).join('');
-      updateSyncPlotSelect(activeId);
+      const activeId =
+        prevFarm && farms.some((f) => f.id === prevFarm)
+          ? prevFarm
+          : cloudData.appSettings.activeFarmId || farms[0].id;
+
+      farmSel.innerHTML =
+        `<option value="all" ${activeId === 'all' ? 'selected' : ''}>Todas as Fazendas (${farms.length})</option>` +
+        farms.map((f) => `<option value="${f.id}" ${f.id === activeId ? 'selected' : ''}>${escapeHTML(f.name)}</option>`).join('');
+      updateSyncPlotSelect(farmSel.value);
     }
 
     function updateSyncPlotSelect(farmId) {
       const plotSel = document.getElementById('sync-filter-plot');
-      const plots = cloudData.plots.filter((p) => (p.farmId || 'f1') === farmId);
-      plotSel.innerHTML = `<option value="all">Todos os Talhões (${plots.length})</option>` + plots.map((p) => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
+      const prevPlot = plotSel.value;
+      const plots =
+        farmId === 'all'
+          ? cloudData.plots
+          : cloudData.plots.filter((p) => (p.farmId || 'farm-1') === farmId);
+      plotSel.innerHTML =
+        `<option value="all">Todos os Talhões (${plots.length})</option>` +
+        plots.map((p) => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
+      if (prevPlot && (prevPlot === 'all' || plots.some((p) => p.id === prevPlot))) {
+        plotSel.value = prevPlot;
+      }
     }
 
     function onSyncFarmChange(farmId) {
@@ -383,15 +479,19 @@
       const dStart = document.getElementById('sync-filter-start').value;
       const dEnd = document.getElementById('sync-filter-end').value;
 
-      const plots = cloudData.plots.filter((p) => (p.farmId || 'f1') === farmId && (plotId === 'all' || p.id === plotId));
+      const plots = cloudData.plots.filter(
+        (p) => (farmId === 'all' || (p.farmId || 'farm-1') === farmId) && (plotId === 'all' || p.id === plotId)
+      );
       const scouts = cloudData.scoutRecords.filter((r) => {
-        if ((r.farmId || 'f1') !== farmId) return false;
+        if (farmId !== 'all' && (r.farmId || 'farm-1') !== farmId) return false;
         if (plotId !== 'all' && r.plotId !== plotId) return false;
-        if (dStart && r.date < dStart) return false;
-        if (dEnd && r.date > dEnd) return false;
+        if (dStart && r.date && r.date < dStart) return false;
+        if (dEnd && r.date && r.date > dEnd) return false;
         return true;
       });
-      const traps = cloudData.trapRecords.filter((t) => (t.farmId || 'f1') === farmId);
+      const traps = cloudData.trapRecords.filter(
+        (t) => farmId === 'all' || (t.farmId || 'farm-1') === farmId
+      );
       return { plots, scouts, traps };
     }
 
@@ -414,11 +514,20 @@
 
       cloudData.mipTargets.forEach((t) => {
         let sumLive = 0, sumDenom = 0;
+        const subItems = normalizeArrayFromCloud(t.subItems);
         scouts.forEach((r) => {
-          const denom = t.group === 'frutos' ? (Number(r.sampleBase?.fruits) || 20) : (Number(r.sampleBase?.leaves) || 20);
-          sumDenom += denom;
-          (t.subItems || []).forEach((sub) => {
-            if (sub.mode === 'pct_live') sumLive += Number(r.targetCounts?.[t.id]?.[sub.id]) || 0;
+          subItems.forEach((sub) => {
+            if (sub.mode === 'pct_live') {
+              const grp = sub.group || t.group || 'folhas';
+              const denom =
+                grp === 'frutos'
+                  ? Number(r.sampleBase?.fruits) || 20
+                  : grp === 'ramos'
+                    ? Number(r.sampleBase?.branches) || 10
+                    : Number(r.sampleBase?.leaves) || 20;
+              sumDenom += denom;
+              sumLive += Number(r.targetCounts?.[t.id]?.[sub.id]) || 0;
+            }
           });
         });
         const avg = sumDenom > 0 ? Number(((sumLive / sumDenom) * 100).toFixed(2)) : 0;
@@ -427,7 +536,7 @@
         if (avg >= nde) crit++;
         else if (avg >= wPct) warn++;
 
-        chartLabels.push(t.name);
+        chartLabels.push(t.name.split('(')[0].trim());
         chartAvgs.push(avg);
         chartNdes.push(nde);
         chartColors.push(avg >= nde ? '#e11d48' : avg >= wPct ? '#f59e0b' : '#10b981');
@@ -455,16 +564,20 @@
           }
         });
         scouts.forEach((r, idx) => {
-          L.circleMarker([r.lat, r.lng], { radius: 8, fillColor: '#059669', color: '#fff', weight: 2, fillOpacity: 0.95 })
-            .bindPopup(`<strong>Ponto #${idx + 1} — ${escapeHTML(r.plotName)}</strong><br/>${formatDateBR(r.date)}<br/>${escapeHTML(r.notes || '')}`)
-            .addTo(syncMarkersGroup);
-          bounds.push([r.lat, r.lng]);
+          if (!isNaN(r.lat) && !isNaN(r.lng)) {
+            L.circleMarker([r.lat, r.lng], { radius: 8, fillColor: '#059669', color: '#fff', weight: 2, fillOpacity: 0.95 })
+              .bindPopup(`<strong>Ponto #${idx + 1} — ${escapeHTML(r.plotName)}</strong><br/>${formatDateBR(r.date)}<br/>${escapeHTML(r.notes || '')}`)
+              .addTo(syncMarkersGroup);
+            bounds.push([r.lat, r.lng]);
+          }
         });
         traps.forEach((tr) => {
-          L.circleMarker([tr.lat, tr.lng], { radius: 7, fillColor: '#7e22ce', color: '#fff', weight: 2, fillOpacity: 0.95 })
-            .bindPopup(`<strong>${escapeHTML(tr.name)}</strong>: ${tr.count} brocas`)
-            .addTo(syncMarkersGroup);
-          bounds.push([tr.lat, tr.lng]);
+          if (!isNaN(tr.lat) && !isNaN(tr.lng)) {
+            L.circleMarker([tr.lat, tr.lng], { radius: 7, fillColor: '#7e22ce', color: '#fff', weight: 2, fillOpacity: 0.95 })
+              .bindPopup(`<strong>${escapeHTML(tr.name)}</strong>: ${tr.count} brocas`)
+              .addTo(syncMarkersGroup);
+            bounds.push([tr.lat, tr.lng]);
+          }
         });
         if (bounds.length) syncMap.fitBounds(L.latLngBounds(bounds), { padding: [25, 25], maxZoom: 17 });
       }
@@ -509,7 +622,8 @@
       adviceEl.textContent = `• Pontos ativos no painel: ${scouts.length}
 • Alvos críticos (≥ NDE): ${crit}
 • Indicadores atuais:
-  - ${alerts.join('\n  - ')}`;
+  - ${alerts.join('
+  - ')}`;
     }
 
     function initSyncMap() {
@@ -540,4 +654,4 @@
     });
   </script>
 </body>
-</html>
+            </html>
