@@ -93,8 +93,9 @@
       <div class="space-y-2">
         <h2 class="text-2xl font-black text-slate-900">Sincronização Automática Ativa</h2>
         <p id="welcome-status-text" class="text-sm text-slate-600 max-w-md mx-auto">
-          Conectado ao Firebase Realtime Database. Assim que um registro MIP ou armadilha chegar da lavoura, o painel abrirá automaticamente.
+          Conectando ao Firebase Realtime Database...
         </p>
+        <p id="welcome-detail-text" class="text-xs font-mono text-slate-500 break-all"></p>
       </div>
     </div>
   </div>
@@ -209,6 +210,7 @@
 
     let cloudData = null;
     let dbRef = null;
+    let connectedRef = null;
     let syncMap = null;
     let satLayer = null;
     let osmLayer = null;
@@ -246,22 +248,40 @@
     }
 
     function connectFirebaseRealtime() {
+      if (typeof firebase === 'undefined' || !firebase.database) {
+        setConnectionStatus('off', 'SDK não carregou');
+        document.getElementById('welcome-status-text').textContent = 'Não foi possível carregar o script do Firebase (verifique conexão com a internet ou bloqueador).';
+        document.getElementById('welcome-detail-text').textContent = 'window.firebase indisponível';
+        return;
+      }
+
       try {
         const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
         const db = app.database ? app.database() : firebase.database(app);
 
+        if (connectedRef) connectedRef.off();
+        connectedRef = db.ref('.info/connected');
+        connectedRef.on('value', (snap) => {
+          const isConn = snap.val() === true;
+          if (isConn) {
+            setConnectionStatus('live', `Conectado • ${FIREBASE_CONFIG.workspaceId}`);
+            document.getElementById('welcome-detail-text').textContent = `Servidor alcançado: ${FIREBASE_CONFIG.databaseURL}`;
+          } else {
+            setConnectionStatus('off', 'Sem resposta do servidor');
+            document.getElementById('welcome-detail-text').textContent = `Tentando alcançar: ${FIREBASE_CONFIG.databaseURL}`;
+          }
+        });
+
         if (dbRef) dbRef.off();
         const wsPath = `cropcoffe/${FIREBASE_CONFIG.workspaceId}`;
         dbRef = db.ref(wsPath);
-
-        setConnectionStatus('live', `Ao Vivo • ${FIREBASE_CONFIG.workspaceId}`);
         document.getElementById('top-sync-subtitle').textContent = `Conectado a ${wsPath}`;
 
         dbRef.on('value', (snap) => {
           const val = snap.val();
           if (!val) {
-            document.getElementById('welcome-status-text').textContent = `Conectado em ${wsPath}. Aguardando o primeiro envio de dados da lavoura...`;
-            document.getElementById('last-cloud-update').textContent = 'Conectado (sem dados no nó)';
+            document.getElementById('welcome-status-text').textContent = `Conectado ao banco, mas o caminho "${wsPath}" está vazio.`;
+            document.getElementById('last-cloud-update').textContent = 'Sem dados no nó';
             document.getElementById('live-event-banner').textContent = `Escutando ${wsPath} — nenhum registro encontrado ainda`;
             return;
           }
@@ -274,14 +294,16 @@
           activateDashboard(payload);
         }, (err) => {
           console.error('Erro no listener do Firebase:', err);
-          setConnectionStatus('off', 'Sem permissão / Erro');
-          document.getElementById('welcome-status-text').textContent = `Falha na leitura do Firebase (${err.code || err.message}). Verifique as regras do Realtime Database.`;
+          setConnectionStatus('off', 'Erro de permissão');
+          document.getElementById('welcome-status-text').textContent = `O Firebase recusou a leitura em "${wsPath}".`;
+          document.getElementById('welcome-detail-text').textContent = `${err.code || 'erro'}: ${err.message || ''}`;
           document.getElementById('live-event-banner').textContent = `Falha na leitura (${err.code || err.message})`;
         });
       } catch (err) {
         console.error(err);
-        setConnectionStatus('off', 'Erro de conexão');
-        document.getElementById('welcome-status-text').textContent = `Erro ao conectar ao Firebase: ${err.message}`;
+        setConnectionStatus('off', 'Erro de inicialização');
+        document.getElementById('welcome-status-text').textContent = 'Erro ao iniciar a conexão com o Firebase.';
+        document.getElementById('welcome-detail-text').textContent = err.message || String(err);
       }
     }
 
@@ -305,7 +327,7 @@
             document.getElementById('live-event-banner').textContent = `Backup enviado para a nuvem em ${new Date(nowIso).toLocaleTimeString('pt-BR')}`;
           }
         } catch (err) {
-          alert('Falha ao ler o JSON: ' + err.message);
+          alert('Falha ao ler o JSON ou enviar ao Firebase: ' + err.message);
         }
       };
       reader.readAsText(file);
