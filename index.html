@@ -72,18 +72,11 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="openCloudConfigModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow flex items-center gap-1.5">
-          <i class="fa-solid fa-sliders"></i>
-          <span>Configurar Nuvem</span>
-        </button>
         <label class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs cursor-pointer shadow flex items-center gap-1.5">
           <i class="fa-solid fa-cloud-arrow-up"></i>
           <span>Enviar Backup (.json) p/ Nuvem</span>
           <input type="file" id="upload-to-cloud-input" accept=".json,application/json" class="hidden" onchange="handleUploadBackupToCloud(event)" />
         </label>
-        <button type="button" onclick="loadDemoCloudData()" class="px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-emerald-100 font-bold text-xs border border-emerald-600">
-          <i class="fa-solid fa-eye mr-1"></i> Demo Ao Vivo
-        </button>
         <button type="button" id="btn-print-sync" onclick="window.print()" class="hidden px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-extrabold text-xs">
           <i class="fa-solid fa-print mr-1"></i> Imprimir
         </button>
@@ -91,95 +84,17 @@
     </div>
   </header>
 
-  <!-- Modal de Configuração da Nuvem (Firebase) -->
-  <div id="cloud-config-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-auto">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-        <div>
-          <h2 class="font-black text-lg text-slate-900"><i class="fa-solid fa-cloud text-emerald-700 mr-2"></i>Configuração da Sincronização Automática</h2>
-          <p class="text-xs text-slate-500">Conecte este painel e o aplicativo à mesma sala/chave do Firebase Realtime Database</p>
-        </div>
-        <button type="button" onclick="closeCloudConfigModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div>
-          <label class="block font-extrabold text-slate-700 mb-1">API Key *</label>
-          <input type="text" id="cfg-api-key" placeholder="AIzaSy..." class="w-full p-2.5 rounded-xl border border-slate-300 font-mono" />
-        </div>
-        <div>
-          <label class="block font-extrabold text-slate-700 mb-1">Database URL *</label>
-          <input type="text" id="cfg-db-url" placeholder="https://seu-projeto-default-rtdb.firebaseio.com" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono" />
-        </div>
-        <div>
-          <label class="block font-extrabold text-slate-700 mb-1">Project ID *</label>
-          <input type="text" id="cfg-project-id" placeholder="cropCoffe-fazenda" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono" />
-        </div>
-        <div>
-          <label class="block font-extrabold text-slate-700 mb-1">Código da Fazenda / Sala (Workspace ID)</label>
-          <input type="text" id="cfg-workspace-id" value="fazenda-principal" placeholder="fazenda-principal" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono" />
-        </div>
-      </div>
-
-      <!-- Guia Rápido de 4 Passos -->
-      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-slate-800 space-y-1.5">
-        <p class="font-black text-emerald-950"><i class="fa-solid fa-circle-info text-emerald-700 mr-1"></i> Como ativar gratuitamente em 3 minutos:</p>
-        <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-          <li>Acesse <strong>console.firebase.google.com</strong>, clique em <strong>Criar projeto</strong> e depois em <strong>Realtime Database &gt; Criar banco de dados</strong> (inicie no modo teste para testes iniciais).</li>
-          <li>Vá em <strong>Configurações do projeto &gt; Seus aplicativos &gt; Web (&lt;/&gt;)</strong>, copie <code>apiKey</code>, <code>databaseURL</code> e <code>projectId</code> e cole acima.</li>
-          <li>Clique em <strong>Salvar e Conectar</strong>. O painel ficará escutando alterações em tempo real.</li>
-          <li>Use o botão <strong>"Enviar Backup (.json) p/ Nuvem"</strong> ou conecte o código do APK ao mesmo caminho <code>/cropcoffe/{workspaceId}</code>.</li>
-        </ol>
-      </div>
-
-      <!-- Trecho pronto para colar no APK -->
-      <div class="space-y-1">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-extrabold text-slate-700">Snippet JavaScript para ligar a sincronização automática no APK:</span>
-          <button type="button" onclick="copyApkBridgeSnippet()" class="text-[11px] font-extrabold text-emerald-700 hover:underline">
-            <i class="fa-regular fa-copy mr-1"></i> Copiar código do APK
-          </button>
-        </div>
-        <pre id="apk-bridge-snippet" class="bg-slate-900 text-emerald-300 p-3 rounded-xl text-[10px] overflow-x-auto font-mono leading-relaxed"></pre>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-        <button type="button" onclick="disconnectCloud()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-extrabold text-xs">
-          Desconectar
-        </button>
-        <div class="flex gap-2">
-          <button type="button" onclick="closeCloudConfigModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">
-            Cancelar
-          </button>
-          <button type="button" onclick="saveAndConnectCloud()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-xs shadow">
-            <i class="fa-solid fa-plug mr-1"></i> Salvar e Conectar
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tela Inicial quando ainda não conectado -->
+  <!-- Tela de Espera Automática -->
   <div id="sync-welcome" class="flex-1 flex items-center justify-center p-6">
-    <div class="max-w-2xl w-full bg-white rounded-3xl border border-slate-300 p-8 sm:p-10 text-center shadow-xl space-y-5">
+    <div class="max-w-xl w-full bg-white rounded-3xl border border-slate-300 p-8 sm:p-10 text-center shadow-xl space-y-4">
       <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto text-3xl">
-        <i class="fa-solid fa-tower-broadcast"></i>
+        <i class="fa-solid fa-tower-broadcast animate-pulse"></i>
       </div>
       <div class="space-y-2">
-        <h2 class="text-2xl font-black text-slate-900">Sincronização Automática em Nuvem</h2>
-        <p class="text-sm text-slate-600 max-w-lg mx-auto">
-          Conectado diretamente ao Firebase Realtime Database. Assim que um registro MIP, armadilha ou anotação for enviado pelo celular ou importado para a nuvem, este painel atualiza automaticamente.
+        <h2 class="text-2xl font-black text-slate-900">Sincronização Automática Ativa</h2>
+        <p id="welcome-status-text" class="text-sm text-slate-600 max-w-md mx-auto">
+          Conectado ao Firebase Realtime Database. Assim que um registro MIP ou armadilha chegar da lavoura, o painel abrirá automaticamente.
         </p>
-      </div>
-      <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-        <button type="button" onclick="connectFirebaseRealtime(getActiveFirebaseConfig())" class="px-6 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-sm shadow-lg">
-          <i class="fa-solid fa-plug mr-1.5"></i> Reconectar Agora
-        </button>
-        <button type="button" onclick="loadDemoCloudData()" class="px-5 py-3.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">
-          Testar Simulação Ao Vivo
-        </button>
       </div>
     </div>
   </div>
@@ -257,4 +172,350 @@
 
       <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-300 p-4 flex flex-col justify-between print-card">
         <div>
-          <h3 class="font-black text-sm text
+          <h3 class="font-black text-sm text-slate-900"><i class="fa-solid fa-chart-column text-amber-600 mr-1.5"></i> Incidência Média (%) vs. NDE</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Atualizado automaticamente a cada novo ponto sincronizado</p>
+        </div>
+        <div class="relative h-80">
+          <canvas id="sync-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feed de Atividades Recentes & Parecer -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-300 p-4 space-y-2.5 print-card">
+        <h3 class="font-black text-sm text-slate-900"><i class="fa-solid fa-list-check text-emerald-700 mr-1.5"></i> Últimos Pontos & Registros Sincronizados</h3>
+        <div id="sync-recent-feed" class="space-y-2 text-xs"></div>
+      </div>
+      <div class="lg:col-span-5 bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-2 print-card">
+        <h3 class="font-black text-xs uppercase tracking-wider text-amber-950"><i class="fa-solid fa-stethoscope text-amber-700 mr-1.5"></i> Parecer Operacional</h3>
+        <div id="sync-advice-box" class="text-xs text-slate-900 whitespace-pre-line leading-relaxed font-medium"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDtXA-eepRhxPxwgyywPQqBrXS5fp4_Kbw",
+      authDomain: "cropcoffe-d669b.firebaseapp.com",
+      databaseURL: "https://cropcoffe-d669b-default-rtdb.firebaseio.com",
+      projectId: "cropcoffe-d669b",
+      storageBucket: "cropcoffe-d669b.firebasestorage.app",
+      messagingSenderId: "960860932286",
+      appId: "1:960860932286:web:809c4b19edec0171c8f6ef",
+      measurementId: "G-FB4MDYWCNL",
+      workspaceId: "fazenda-principal"
+    };
+
+    let cloudData = null;
+    let dbRef = null;
+    let syncMap = null;
+    let satLayer = null;
+    let osmLayer = null;
+    let isSat = true;
+    let syncMarkersGroup = null;
+    let syncChart = null;
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDateBR(isoStr) {
+      if (!isoStr || !isoStr.includes('-')) return isoStr || '-';
+      const [y, m, d] = isoStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function setConnectionStatus(mode, label) {
+      const badge = document.getElementById('live-status-badge');
+      const dot = document.getElementById('live-status-dot');
+      const txt = document.getElementById('live-status-text');
+      txt.textContent = label;
+      if (mode === 'live') {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-900 text-emerald-200 border border-emerald-500 inline-flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-800 text-slate-300 border border-slate-600 inline-flex items-center gap-1.5';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+      }
+    }
+
+    function connectFirebaseRealtime() {
+      try {
+        const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+        const db = app.database ? app.database() : firebase.database(app);
+
+        if (dbRef) dbRef.off();
+        const wsPath = `cropcoffe/${FIREBASE_CONFIG.workspaceId}`;
+        dbRef = db.ref(wsPath);
+
+        setConnectionStatus('live', `Ao Vivo • ${FIREBASE_CONFIG.workspaceId}`);
+        document.getElementById('top-sync-subtitle').textContent = `Conectado a ${wsPath}`;
+
+        dbRef.on('value', (snap) => {
+          const val = snap.val();
+          if (!val) {
+            document.getElementById('welcome-status-text').textContent = `Conectado em ${wsPath}. Aguardando o primeiro envio de dados da lavoura...`;
+            document.getElementById('last-cloud-update').textContent = 'Conectado (sem dados no nó)';
+            document.getElementById('live-event-banner').textContent = `Escutando ${wsPath} — nenhum registro encontrado ainda`;
+            return;
+          }
+          const payload = val.data || val;
+          const updatedStr = val.updatedAt
+            ? new Date(val.updatedAt).toLocaleString('pt-BR')
+            : new Date().toLocaleString('pt-BR');
+          document.getElementById('last-cloud-update').textContent = updatedStr;
+          document.getElementById('live-event-banner').textContent = `Sincronizado em ${updatedStr}`;
+          activateDashboard(payload);
+        }, (err) => {
+          console.error('Erro no listener do Firebase:', err);
+          setConnectionStatus('off', 'Sem permissão / Erro');
+          document.getElementById('welcome-status-text').textContent = `Falha na leitura do Firebase (${err.code || err.message}). Verifique as regras do Realtime Database.`;
+          document.getElementById('live-event-banner').textContent = `Falha na leitura (${err.code || err.message})`;
+        });
+      } catch (err) {
+        console.error(err);
+        setConnectionStatus('off', 'Erro de conexão');
+        document.getElementById('welcome-status-text').textContent = `Erro ao conectar ao Firebase: ${err.message}`;
+      }
+    }
+
+    function handleUploadBackupToCloud(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const payload = parsed.data || parsed;
+          const nowIso = new Date().toISOString();
+
+          if (!dbRef) {
+            connectFirebaseRealtime();
+          }
+          if (dbRef) {
+            await dbRef.set({ updatedAt: nowIso, data: payload });
+            document.getElementById('live-event-banner').textContent = `Backup enviado para a nuvem em ${new Date(nowIso).toLocaleTimeString('pt-BR')}`;
+          }
+        } catch (err) {
+          alert('Falha ao ler o JSON: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function activateDashboard(data) {
+      const src = data || {};
+      cloudData = {
+        appSettings: src.appSettings || { farmName: 'Fazenda', farms: [] },
+        mipTargets: Array.isArray(src.mipTargets) ? src.mipTargets : Object.values(src.mipTargets || {}),
+        plots: Array.isArray(src.plots) ? src.plots : Object.values(src.plots || {}),
+        scoutRecords: Array.isArray(src.scoutRecords) ? src.scoutRecords : Object.values(src.scoutRecords || {}),
+        trapRecords: Array.isArray(src.trapRecords) ? src.trapRecords : Object.values(src.trapRecords || {})
+      };
+      if (!cloudData.appSettings.farms || !cloudData.appSettings.farms.length) {
+        cloudData.appSettings.farms = [{ id: 'f1', name: cloudData.appSettings.farmName || 'Fazenda Principal' }];
+      }
+
+      document.getElementById('sync-welcome').classList.add('hidden');
+      document.getElementById('sync-dashboard').classList.remove('hidden');
+      document.getElementById('btn-print-sync').classList.remove('hidden');
+
+      initSyncMap();
+      setTimeout(() => {
+        if (syncMap) syncMap.invalidateSize();
+      }, 250);
+      populateSyncFilters();
+      renderSyncDashboard();
+    }
+
+    function populateSyncFilters() {
+      const farmSel = document.getElementById('sync-filter-farm');
+      const farms = cloudData.appSettings.farms;
+      const activeId = cloudData.appSettings.activeFarmId || farms[0].id;
+      farmSel.innerHTML = farms.map((f) => `<option value="${f.id}" ${f.id === activeId ? 'selected' : ''}>${escapeHTML(f.name)}</option>`).join('');
+      updateSyncPlotSelect(activeId);
+    }
+
+    function updateSyncPlotSelect(farmId) {
+      const plotSel = document.getElementById('sync-filter-plot');
+      const plots = cloudData.plots.filter((p) => (p.farmId || 'f1') === farmId);
+      plotSel.innerHTML = `<option value="all">Todos os Talhões (${plots.length})</option>` + plots.map((p) => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
+    }
+
+    function onSyncFarmChange(farmId) {
+      updateSyncPlotSelect(farmId);
+      renderSyncDashboard();
+    }
+
+    function getSyncFiltered() {
+      const farmId = document.getElementById('sync-filter-farm').value;
+      const plotId = document.getElementById('sync-filter-plot').value;
+      const dStart = document.getElementById('sync-filter-start').value;
+      const dEnd = document.getElementById('sync-filter-end').value;
+
+      const plots = cloudData.plots.filter((p) => (p.farmId || 'f1') === farmId && (plotId === 'all' || p.id === plotId));
+      const scouts = cloudData.scoutRecords.filter((r) => {
+        if ((r.farmId || 'f1') !== farmId) return false;
+        if (plotId !== 'all' && r.plotId !== plotId) return false;
+        if (dStart && r.date < dStart) return false;
+        if (dEnd && r.date > dEnd) return false;
+        return true;
+      });
+      const traps = cloudData.trapRecords.filter((t) => (t.farmId || 'f1') === farmId);
+      return { plots, scouts, traps };
+    }
+
+    function renderSyncDashboard() {
+      if (!cloudData) return;
+      const { plots, scouts, traps } = getSyncFiltered();
+
+      const area = plots.reduce((s, p) => s + (Number(p.areaHa) || 0), 0);
+      let leaves = 0, fruits = 0;
+      scouts.forEach((r) => {
+        leaves += Number(r.sampleBase?.leaves) || 20;
+        fruits += Number(r.sampleBase?.fruits) || 20;
+      });
+
+      let crit = 0, warn = 0;
+      const chartLabels = [];
+      const chartAvgs = [];
+      const chartNdes = [];
+      const chartColors = [];
+
+      cloudData.mipTargets.forEach((t) => {
+        let sumLive = 0, sumDenom = 0;
+        scouts.forEach((r) => {
+          const denom = t.group === 'frutos' ? (Number(r.sampleBase?.fruits) || 20) : (Number(r.sampleBase?.leaves) || 20);
+          sumDenom += denom;
+          (t.subItems || []).forEach((sub) => {
+            if (sub.mode === 'pct_live') sumLive += Number(r.targetCounts?.[t.id]?.[sub.id]) || 0;
+          });
+        });
+        const avg = sumDenom > 0 ? Number(((sumLive / sumDenom) * 100).toFixed(2)) : 0;
+        const nde = Number(t.ndePct ?? 10);
+        const wPct = Number(t.warnPct ?? nde * 0.5);
+        if (avg >= nde) crit++;
+        else if (avg >= wPct) warn++;
+
+        chartLabels.push(t.name);
+        chartAvgs.push(avg);
+        chartNdes.push(nde);
+        chartColors.push(avg >= nde ? '#e11d48' : avg >= wPct ? '#f59e0b' : '#10b981');
+      });
+
+      document.getElementById('sync-kpi-points').textContent = scouts.length;
+      document.getElementById('sync-kpi-plots').textContent = `${plots.length} talhão(ões)`;
+      document.getElementById('sync-kpi-area').textContent = `${area.toFixed(2).replace('.', ',')} ha`;
+      document.getElementById('sync-kpi-samples').textContent = `${leaves} folhas • ${fruits} frutos`;
+      document.getElementById('sync-kpi-crit').textContent = crit;
+      document.getElementById('sync-kpi-warn').textContent = `${warn} em atenção`;
+      document.getElementById('sync-kpi-traps').textContent = traps.length;
+      document.getElementById('sync-kpi-brocas').textContent = `${traps.reduce((s, t) => s + (Number(t.count) || 0), 0)} brocas`;
+
+      // Mapa
+      if (syncMap && syncMarkersGroup) {
+        syncMarkersGroup.clearLayers();
+        const bounds = [];
+        plots.forEach((p) => {
+          if (Array.isArray(p.coords) && p.coords.length >= 3) {
+            L.polygon(p.coords, { color: '#10b981', fillColor: '#10b981', fillOpacity: 0.15, weight: 2 })
+              .bindPopup(`<strong>${escapeHTML(p.name)}</strong>`)
+              .addTo(syncMarkersGroup);
+            p.coords.forEach((c) => bounds.push(c));
+          }
+        });
+        scouts.forEach((r, idx) => {
+          L.circleMarker([r.lat, r.lng], { radius: 8, fillColor: '#059669', color: '#fff', weight: 2, fillOpacity: 0.95 })
+            .bindPopup(`<strong>Ponto #${idx + 1} — ${escapeHTML(r.plotName)}</strong><br/>${formatDateBR(r.date)}<br/>${escapeHTML(r.notes || '')}`)
+            .addTo(syncMarkersGroup);
+          bounds.push([r.lat, r.lng]);
+        });
+        traps.forEach((tr) => {
+          L.circleMarker([tr.lat, tr.lng], { radius: 7, fillColor: '#7e22ce', color: '#fff', weight: 2, fillOpacity: 0.95 })
+            .bindPopup(`<strong>${escapeHTML(tr.name)}</strong>: ${tr.count} brocas`)
+            .addTo(syncMarkersGroup);
+          bounds.push([tr.lat, tr.lng]);
+        });
+        if (bounds.length) syncMap.fitBounds(L.latLngBounds(bounds), { padding: [25, 25], maxZoom: 17 });
+      }
+
+      // Gráfico
+      if (syncChart) syncChart.destroy();
+      syncChart = new Chart(document.getElementById('sync-chart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: chartLabels,
+          datasets: [
+            { label: 'Média (%)', data: chartAvgs, backgroundColor: chartColors, borderRadius: 6 },
+            { label: 'NDE (%)', data: chartNdes, backgroundColor: 'rgba(15,23,42,0.14)', borderColor: '#0f172a', borderWidth: 1.5, borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+      });
+
+      // Feed recente
+      const feedEl = document.getElementById('sync-recent-feed');
+      const recent = [...scouts].reverse().slice(0, 8);
+      feedEl.innerHTML = recent.length
+        ? recent
+            .map(
+              (r) => `
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+                <div>
+                  <strong class="text-slate-900">${escapeHTML(r.plotName)}</strong>
+                  <span class="text-[11px] text-slate-500 ml-1.5">${formatDateBR(r.date)} • ${escapeHTML(r.stage || '')}</span>
+                  ${r.notes ? `<p class="text-slate-700 mt-0.5">${escapeHTML(r.notes)}</p>` : ''}
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-mono text-[10px] font-bold shrink-0">OK</span>
+              </div>
+            `
+            )
+            .join('')
+        : `<p class="text-slate-500 italic">Nenhum registro no filtro atual.</p>`;
+
+      // Parecer
+      const adviceEl = document.getElementById('sync-advice-box');
+      const alerts = chartLabels.map((lbl, i) => `${lbl}: ${chartAvgs[i].toFixed(1)}% (NDE ${chartNdes[i]}%)`);
+      adviceEl.textContent = `• Pontos ativos no painel: ${scouts.length}
+• Alvos críticos (≥ NDE): ${crit}
+• Indicadores atuais:
+  - ${alerts.join('\n  - ')}`;
+    }
+
+    function initSyncMap() {
+      if (syncMap) return;
+      syncMap = L.map('sync-map').setView([-19.0015, -46.3155], 15);
+      satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+      osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+      satLayer.addTo(syncMap);
+      syncMarkersGroup = L.layerGroup().addTo(syncMap);
+      setTimeout(() => syncMap.invalidateSize(), 200);
+    }
+
+    function toggleSyncMapLayer() {
+      if (!syncMap) return;
+      if (isSat) {
+        syncMap.removeLayer(satLayer);
+        osmLayer.addTo(syncMap);
+        isSat = false;
+      } else {
+        syncMap.removeLayer(osmLayer);
+        satLayer.addTo(syncMap);
+        isSat = true;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      connectFirebaseRealtime();
+    });
+  </script>
+</body>
+</html>
