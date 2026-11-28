@@ -64,7 +64,7 @@
             <h1 class="font-black text-base sm:text-lg tracking-tight">CropCoffe Sync — Painel em Tempo Real</h1>
             <span id="live-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-800 text-slate-300 border border-slate-600 inline-flex items-center gap-1.5">
               <span id="live-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-              <span id="live-status-text">Desconectado</span>
+              <span id="live-status-text">Conectando...</span>
             </span>
           </div>
           <p id="top-sync-subtitle" class="text-xs text-emerald-200">Sincronização automática via Firebase Realtime Database</p>
@@ -127,10 +127,10 @@
       <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-slate-800 space-y-1.5">
         <p class="font-black text-emerald-950"><i class="fa-solid fa-circle-info text-emerald-700 mr-1"></i> Como ativar gratuitamente em 3 minutos:</p>
         <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-          <li>Acesse <strong>console.firebase.google.com</strong>, clique em <strong>Criar projeto</strong> e depois em <strong>Realtime Database > Criar banco de dados</strong> (inicie no modo teste para testes iniciais).</li>
-          <li>Vá em <strong>Configurações do projeto > Seus aplicativos > Web (&lt;/&gt;)</strong>, copie <code>apiKey</code>, <code>databaseURL</code> e <code>projectId</code> e cole acima.</li>
+          <li>Acesse <strong>console.firebase.google.com</strong>, clique em <strong>Criar projeto</strong> e depois em <strong>Realtime Database &gt; Criar banco de dados</strong> (inicie no modo teste para testes iniciais).</li>
+          <li>Vá em <strong>Configurações do projeto &gt; Seus aplicativos &gt; Web (&lt;/&gt;)</strong>, copie <code>apiKey</code>, <code>databaseURL</code> e <code>projectId</code> e cole acima.</li>
           <li>Clique em <strong>Salvar e Conectar</strong>. O painel ficará escutando alterações em tempo real.</li>
-          <li>Use o botão <strong>"Enviar Backup (.json) p/ Nuvem"</strong> ou conecte o código do APK ao mesmo caminho <code>/crocoffe/{workspaceId}</code>.</li>
+          <li>Use o botão <strong>"Enviar Backup (.json) p/ Nuvem"</strong> ou conecte o código do APK ao mesmo caminho <code>/cropcoffe/{workspaceId}</code>.</li>
         </ol>
       </div>
 
@@ -170,12 +170,12 @@
       <div class="space-y-2">
         <h2 class="text-2xl font-black text-slate-900">Sincronização Automática em Nuvem</h2>
         <p class="text-sm text-slate-600 max-w-lg mx-auto">
-          Assim que um registro MIP, armadilha ou anotação for enviado pelo celular ou importado para a nuvem, este painel atualiza os mapas, gráficos e indicadores automaticamente para quem estiver acompanhando.
+          Conectado diretamente ao Firebase Realtime Database. Assim que um registro MIP, armadilha ou anotação for enviado pelo celular ou importado para a nuvem, este painel atualiza automaticamente.
         </p>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-        <button type="button" onclick="openCloudConfigModal()" class="px-6 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-sm shadow-lg">
-          <i class="fa-solid fa-sliders mr-1.5"></i> Configurar Firebase Agora
+        <button type="button" onclick="connectFirebaseRealtime(getActiveFirebaseConfig())" class="px-6 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white font-black text-sm shadow-lg">
+          <i class="fa-solid fa-plug mr-1.5"></i> Reconectar Agora
         </button>
         <button type="button" onclick="loadDemoCloudData()" class="px-5 py-3.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">
           Testar Simulação Ao Vivo
@@ -281,6 +281,18 @@
 
   <script>
     const STORAGE_CFG_KEY = 'cropcoffe_firebase_sync_cfg_v1';
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDtXA-eepRhxPxwgyywPQqBrXS5fp4_Kbw",
+      authDomain: "cropcoffe-d669b.firebaseapp.com",
+      databaseURL: "https://cropcoffe-d669b-default-rtdb.firebaseio.com",
+      projectId: "cropcoffe-d669b",
+      storageBucket: "cropcoffe-d669b.firebasestorage.app",
+      messagingSenderId: "960860932286",
+      appId: "1:960860932286:web:809c4b19edec0171c8f6ef",
+      measurementId: "G-FB4MDYWCNL",
+      workspaceId: "fazenda-principal"
+    };
+
     let cloudData = null;
     let dbRef = null;
     let syncMap = null;
@@ -290,6 +302,15 @@
     let syncMarkersGroup = null;
     let syncChart = null;
     let demoIntervalId = null;
+
+    function getActiveFirebaseConfig() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || 'null');
+      return {
+        ...DEFAULT_FIREBASE_CONFIG,
+        ...(saved || {}),
+        workspaceId: ((saved && saved.workspaceId) || DEFAULT_FIREBASE_CONFIG.workspaceId || 'fazenda-principal').replace(/[^a-zA-Z0-9_-]/g, '_')
+      };
+    }
 
     function escapeHTML(str) {
       return String(str || '')
@@ -307,17 +328,27 @@
     }
 
     function updateApkBridgeSnippet() {
-      const apiKey = (document.getElementById('cfg-api-key').value || 'SUA_API_KEY').trim();
-      const dbUrl = (document.getElementById('cfg-db-url').value || 'https://SEU_PROJETO.firebaseio.com').trim();
-      const projectId = (document.getElementById('cfg-project-id').value || 'SEU_PROJECT_ID').trim();
-      const wsId = (document.getElementById('cfg-workspace-id').value || 'fazenda-principal').trim();
+      const cfg = getActiveFirebaseConfig();
+      const apiKey = (document.getElementById('cfg-api-key').value || cfg.apiKey).trim();
+      const dbUrl = (document.getElementById('cfg-db-url').value || cfg.databaseURL).trim();
+      const projectId = (document.getElementById('cfg-project-id').value || cfg.projectId).trim();
+      const wsId = (document.getElementById('cfg-workspace-id').value || cfg.workspaceId).trim();
 
       document.getElementById('apk-bridge-snippet').textContent =
 `// Adicione no seu app (ex.: ao salvar scoutRecord / trapRecord / noteRecord)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-const fbApp = initializeApp({ apiKey: "${apiKey}", databaseURL: "${dbUrl}", projectId: "${projectId}" });
+const fbApp = initializeApp({
+  apiKey: "${apiKey}",
+  authDomain: "${cfg.authDomain}",
+  databaseURL: "${dbUrl}",
+  projectId: "${projectId}",
+  storageBucket: "${cfg.storageBucket}",
+  messagingSenderId: "${cfg.messagingSenderId}",
+  appId: "${cfg.appId}",
+  measurementId: "${cfg.measurementId}"
+});
 const fbDb = getDatabase(fbApp);
 
 export async function pushBackupToCloud(fullBackupPayload) {
@@ -335,11 +366,11 @@ export async function pushBackupToCloud(fullBackupPayload) {
     }
 
     function openCloudConfigModal() {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || '{}');
-      document.getElementById('cfg-api-key').value = saved.apiKey || '';
-      document.getElementById('cfg-db-url').value = saved.databaseURL || '';
-      document.getElementById('cfg-project-id').value = saved.projectId || '';
-      document.getElementById('cfg-workspace-id').value = saved.workspaceId || 'fazenda-principal';
+      const cfg = getActiveFirebaseConfig();
+      document.getElementById('cfg-api-key').value = cfg.apiKey || '';
+      document.getElementById('cfg-db-url').value = cfg.databaseURL || '';
+      document.getElementById('cfg-project-id').value = cfg.projectId || '';
+      document.getElementById('cfg-workspace-id').value = cfg.workspaceId || 'fazenda-principal';
       updateApkBridgeSnippet();
       ['cfg-api-key', 'cfg-db-url', 'cfg-project-id', 'cfg-workspace-id'].forEach((id) => {
         document.getElementById(id).oninput = updateApkBridgeSnippet;
@@ -369,6 +400,7 @@ export async function pushBackupToCloud(fullBackupPayload) {
     }
 
     function saveAndConnectCloud() {
+      const current = getActiveFirebaseConfig();
       const apiKey = document.getElementById('cfg-api-key').value.trim();
       const databaseURL = document.getElementById('cfg-db-url').value.trim();
       const projectId = document.getElementById('cfg-project-id').value.trim();
@@ -379,13 +411,14 @@ export async function pushBackupToCloud(fullBackupPayload) {
         return;
       }
 
-      const cfg = { apiKey, databaseURL, projectId, workspaceId };
+      const cfg = { ...current, apiKey, databaseURL, projectId, workspaceId };
       localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(cfg));
       closeCloudConfigModal();
       connectFirebaseRealtime(cfg);
     }
 
-    function connectFirebaseRealtime(cfg) {
+    function connectFirebaseRealtime(rawCfg) {
+      const cfg = rawCfg || getActiveFirebaseConfig();
       if (demoIntervalId) {
         clearInterval(demoIntervalId);
         demoIntervalId = null;
@@ -395,8 +428,13 @@ export async function pushBackupToCloud(fullBackupPayload) {
         const existingApp = firebase.apps.find((a) => a.name === appName);
         const app = existingApp || firebase.initializeApp({
           apiKey: cfg.apiKey,
+          authDomain: cfg.authDomain,
           databaseURL: cfg.databaseURL,
-          projectId: cfg.projectId
+          projectId: cfg.projectId,
+          storageBucket: cfg.storageBucket,
+          messagingSenderId: cfg.messagingSenderId,
+          appId: cfg.appId,
+          measurementId: cfg.measurementId
         }, appName);
         const db = firebase.database(app);
         if (dbRef) dbRef.off();
@@ -408,6 +446,7 @@ export async function pushBackupToCloud(fullBackupPayload) {
           const val = snap.val();
           if (!val) {
             document.getElementById('last-cloud-update').textContent = 'Conectado (aguardando primeiro envio)';
+            document.getElementById('live-event-banner').textContent = `Conectado em cropcoffe/${cfg.workspaceId} — envie um JSON ou dados do app`;
             return;
           }
           const payload = val.data || val;
@@ -418,6 +457,7 @@ export async function pushBackupToCloud(fullBackupPayload) {
         });
       } catch (err) {
         console.error(err);
+        setConnectionStatus('off', 'Erro de conexão');
         alert('Erro ao conectar ao Firebase: ' + err.message);
       }
     }
@@ -451,13 +491,12 @@ export async function pushBackupToCloud(fullBackupPayload) {
           const payload = parsed.data || parsed;
           const nowIso = new Date().toISOString();
 
+          if (!dbRef) {
+            connectFirebaseRealtime(getActiveFirebaseConfig());
+          }
           if (dbRef) {
             await dbRef.set({ updatedAt: nowIso, data: payload });
             document.getElementById('live-event-banner').textContent = `Backup enviado para a nuvem em ${new Date(nowIso).toLocaleTimeString('pt-BR')}`;
-          } else {
-            document.getElementById('last-cloud-update').textContent = new Date(nowIso).toLocaleString('pt-BR') + ' (Local)';
-            activateDashboard(payload);
-            alert('Dica: configure o Firebase em "Configurar Nuvem" para que esse envio vá direto para a nuvem compartilhada.');
           }
         } catch (err) {
           alert('Falha ao ler o JSON: ' + err.message);
@@ -710,8 +749,7 @@ export async function pushBackupToCloud(fullBackupPayload) {
       adviceEl.textContent = `• Pontos ativos no painel: ${scouts.length}
 • Alvos críticos (≥ NDE): ${crit}
 • Indicadores atuais:
-  - ${alerts.join('
-  - ')}`;
+  - ${alerts.join('\n  - ')}`;
     }
 
     function initSyncMap() {
@@ -737,13 +775,10 @@ export async function pushBackupToCloud(fullBackupPayload) {
       }
     }
 
-    // Reconectar automaticamente se já houver configuração salva
+    // Conecta automaticamente ao carregar a página sem exigir clique
     window.addEventListener('DOMContentLoaded', () => {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || 'null');
-      if (saved && saved.apiKey && saved.databaseURL && saved.projectId) {
-        connectFirebaseRealtime(saved);
-      }
+      connectFirebaseRealtime(getActiveFirebaseConfig());
     });
   </script>
 </body>
-    </html>
+</html>
