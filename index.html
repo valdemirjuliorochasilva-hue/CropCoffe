@@ -53,37 +53,57 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Tela de Login (Exibida quando não autenticado) -->
+  <!-- Tela de Login / Cadastro / Recuperação -->
   <div id="auth-screen" class="flex-1 flex items-center justify-center p-6 bg-slate-900">
     <div class="max-w-md w-full bg-white rounded-3xl border border-slate-300 p-8 shadow-2xl space-y-6">
       <div class="text-center space-y-2">
         <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto text-2xl shadow-md">
-          <i class="fa-solid fa-lock"></i>
+          <i id="auth-header-icon" class="fa-solid fa-lock"></i>
         </div>
         <h1 class="text-xl font-black text-slate-900">CropCoffe Sync</h1>
-        <p class="text-xs text-slate-500">Faça login para acessar o painel de monitoramento MIP</p>
+        <p id="auth-subtitle" class="text-xs text-slate-500">Faça login para acessar o painel de monitoramento MIP</p>
       </div>
 
-      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1">E-mail</label>
           <input type="email" id="login-email" required placeholder="seu@email.com"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium focus:outline-none focus:border-emerald-600" />
         </div>
-        <div>
-          <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Senha</label>
-          <input type="password" id="login-password" required placeholder="••••••••"
+
+        <div id="password-field-group">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-extrabold text-slate-700 uppercase">Senha</label>
+            <button type="button" onclick="setAuthMode('reset')" class="text-[11px] font-bold text-emerald-700 hover:underline">
+              Esqueci minha senha
+            </button>
+          </div>
+          <input type="password" id="login-password" required minlength="6" placeholder="Mínimo 6 caracteres"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium focus:outline-none focus:border-emerald-600" />
         </div>
 
-        <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold"></div>
+        <div id="auth-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
 
-        <button type="submit" id="login-submit-btn"
+        <button type="submit" id="auth-submit-btn"
           class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-right-to-bracket"></i>
           <span>Entrar no Painel</span>
         </button>
       </form>
+
+      <div class="pt-3 border-t border-slate-200 text-center space-y-2 text-xs">
+        <div id="auth-mode-switch">
+          <span class="text-slate-600">Ainda não tem conta?</span>
+          <button type="button" onclick="setAuthMode('register')" class="font-extrabold text-emerald-700 hover:underline ml-1">
+            Criar conta
+          </button>
+        </div>
+        <div id="auth-back-login" class="hidden">
+          <button type="button" onclick="setAuthMode('login')" class="font-extrabold text-slate-700 hover:underline">
+            <i class="fa-solid fa-arrow-left mr-1"></i> Voltar para o login
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -264,6 +284,7 @@
       { id: 'phoma', name: 'Phoma', group: 'ramos', warnPct: 5, ndePct: 10, subItems: [{ id: 'ponteiros', mode: 'pct_live' }] }
     ];
 
+    let authMode = 'login'; // 'login' | 'register' | 'reset'
     let cloudData = null;
     let dbRef = null;
     let connectedRef = null;
@@ -278,35 +299,116 @@
       return firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
     }
 
-    // --- AUTENTICAÇÃO ---
-    async function handleLogin(event) {
+    function showAuthFeedback(message, isSuccess = false) {
+      const box = document.getElementById('auth-feedback');
+      box.textContent = message;
+      box.className = isSuccess
+        ? 'p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold'
+        : 'p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold';
+      box.classList.remove('hidden');
+    }
+
+    function clearAuthFeedback() {
+      const box = document.getElementById('auth-feedback');
+      box.classList.add('hidden');
+      box.textContent = '';
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      clearAuthFeedback();
+
+      const subtitle = document.getElementById('auth-subtitle');
+      const icon = document.getElementById('auth-header-icon');
+      const passGroup = document.getElementById('password-field-group');
+      const passInput = document.getElementById('login-password');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const modeSwitch = document.getElementById('auth-mode-switch');
+      const backLogin = document.getElementById('auth-back-login');
+
+      if (mode === 'register') {
+        icon.className = 'fa-solid fa-user-plus';
+        subtitle.textContent = 'Crie uma nova conta para acessar o painel';
+        passGroup.classList.remove('hidden');
+        passInput.required = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> <span>Criar Conta</span>';
+        modeSwitch.classList.add('hidden');
+        backLogin.classList.remove('hidden');
+      } else if (mode === 'reset') {
+        icon.className = 'fa-solid fa-key';
+        subtitle.textContent = 'Informe seu e-mail para receber o link de redefinição de senha';
+        passGroup.classList.add('hidden');
+        passInput.required = false;
+        passInput.value = '';
+        submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Enviar Link de Recuperação</span>';
+        modeSwitch.classList.add('hidden');
+        backLogin.classList.remove('hidden');
+      } else {
+        icon.className = 'fa-solid fa-lock';
+        subtitle.textContent = 'Faça login para acessar o painel de monitoramento MIP';
+        passGroup.classList.remove('hidden');
+        passInput.required = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Entrar no Painel</span>';
+        modeSwitch.classList.remove('hidden');
+        backLogin.classList.add('hidden');
+      }
+    }
+
+    // --- AUTENTICAÇÃO (LOGIN / CADASTRO / RECUPERAÇÃO) ---
+    async function handleAuthSubmit(event) {
       event.preventDefault();
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
-      const errBox = document.getElementById('login-error');
-      const btn = document.getElementById('login-submit-btn');
+      const btn = document.getElementById('auth-submit-btn');
 
-      errBox.classList.add('hidden');
+      clearAuthFeedback();
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Autenticando...</span>';
 
       try {
         initFirebaseApp();
-        await firebase.auth().signInWithEmailAndPassword(email, password);
-      } catch (err) {
-        let msg = 'Falha ao autenticar. Verifique e-mail e senha.';
-        if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-          msg = 'E-mail ou senha incorretos.';
-        } else if (err.code === 'auth/too-many-requests') {
-          msg = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
-        } else if (err.message) {
-          msg = err.message;
+        const auth = firebase.auth();
+
+        if (authMode === 'register') {
+          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Criando conta...</span>';
+          await auth.createUserWithEmailAndPassword(email, password);
+        } else if (authMode === 'reset') {
+          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Enviando e-mail...</span>';
+          await auth.sendPasswordResetEmail(email);
+          showAuthFeedback(
+            `E-mail de recuperação enviado para ${email}. Verifique a caixa de entrada e a pasta de spam.`,
+            true
+          );
+        } else {
+          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Autenticando...</span>';
+          await auth.signInWithEmailAndPassword(email, password);
         }
-        errBox.textContent = msg;
-        errBox.classList.remove('hidden');
+      } catch (err) {
+        let msg = 'Não foi possível concluir a solicitação.';
+        switch (err.code) {
+          case 'auth/invalid-credential':
+          case 'auth/wrong-password':
+          case 'auth/user-not-found':
+            msg = 'E-mail ou senha incorretos.';
+            break;
+          case 'auth/email-already-in-use':
+            msg = 'Este e-mail já possui uma conta cadastrada.';
+            break;
+          case 'auth/weak-password':
+            msg = 'A senha deve ter pelo menos 6 caracteres.';
+            break;
+          case 'auth/invalid-email':
+            msg = 'Formato de e-mail inválido.';
+            break;
+          case 'auth/too-many-requests':
+            msg = 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+            break;
+          default:
+            if (err.message) msg = err.message;
+        }
+        showAuthFeedback(msg, false);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Entrar no Painel</span>';
+        setAuthMode(authMode);
       }
     }
 
@@ -323,6 +425,7 @@
         return;
       }
       initFirebaseApp();
+      setAuthMode('login');
 
       firebase.auth().onAuthStateChanged((user) => {
         const authScreen = document.getElementById('auth-screen');
@@ -656,7 +759,6 @@
       document.getElementById('sync-kpi-traps').textContent = traps.length;
       document.getElementById('sync-kpi-brocas').textContent = `${traps.reduce((s, t) => s + (Number(t.count) || 0), 0)} brocas`;
 
-      // Mapa
       if (syncMap && syncMarkersGroup) {
         syncMarkersGroup.clearLayers();
         const bounds = [];
@@ -687,7 +789,6 @@
         if (bounds.length) syncMap.fitBounds(L.latLngBounds(bounds), { padding: [25, 25], maxZoom: 17 });
       }
 
-      // Gráfico
       if (syncChart) syncChart.destroy();
       syncChart = new Chart(document.getElementById('sync-chart').getContext('2d'), {
         type: 'bar',
@@ -701,7 +802,6 @@
         options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
       });
 
-      // Feed recente
       const feedEl = document.getElementById('sync-recent-feed');
       const recent = [...scouts].reverse().slice(0, 8);
       feedEl.innerHTML = recent.length
@@ -721,7 +821,6 @@
             .join('')
         : `<p class="text-slate-500 italic">Nenhum registro no filtro atual.</p>`;
 
-      // Parecer
       const adviceEl = document.getElementById('sync-advice-box');
       const alerts = chartLabels.map((lbl, i) => `${lbl}: ${chartAvgs[i].toFixed(1)}% (NDE ${chartNdes[i]}%)`);
       adviceEl.textContent = `• Pontos ativos no painel: ${scouts.length}\n• Alvos críticos (≥ NDE): ${crit}\n• Indicadores atuais:\n  - ${alerts.join('\n  - ')}`;
